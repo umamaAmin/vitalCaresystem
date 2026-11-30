@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../routes.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -11,10 +12,46 @@ class ProfileSetupScreen extends StatefulWidget {
 }
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
-  String? _caregiver;
+  final _ecName = TextEditingController();
+  final _ecPhone = TextEditingController();
+  final _ecRelation = TextEditingController();
+  String? _caregiver; // abhi backend mein save nahi hota (caregiver linking next step)
   String? _language;
   bool _largeFont = false;
   bool _highContrast = false;
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _ecName.dispose();
+    _ecPhone.dispose();
+    _ecRelation.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_ecName.text.trim().isEmpty || _ecPhone.text.trim().isEmpty) {
+      showMsg(context, 'Please enter emergency contact name and phone');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await ApiService.instance.saveElderProfile(
+        emergencyName: _ecName.text.trim(),
+        emergencyPhone: _ecPhone.text.trim(),
+        emergencyRelation: _ecRelation.text.trim(),
+        language: _language,
+        largeFont: _largeFont,
+        highContrast: _highContrast,
+      );
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, Routes.home, (r) => false);
+    } on ApiException catch (e) {
+      if (mounted) showMsg(context, e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   Widget _heading(String t) => Padding(
         padding: const EdgeInsets.only(top: 14, bottom: 8),
@@ -58,36 +95,39 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       style:
                           TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 10),
-                  const _SoftField(hint: 'Name'),
+                  _SoftField(hint: 'Name', controller: _ecName),
                   const SizedBox(height: 10),
-                  const Row(
+                  Row(
                     children: [
                       Expanded(
                           child: _SoftField(
-                              hint: 'Phone', type: TextInputType.phone)),
-                      SizedBox(width: 12),
-                      Expanded(child: _SoftField(hint: 'Relation')),
+                              hint: 'Phone',
+                              controller: _ecPhone,
+                              type: TextInputType.phone)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: _SoftField(
+                              hint: 'Relation', controller: _ecRelation)),
                     ],
                   ),
                   _heading('Primary Caregiver'),
                   AppDropdown(
-                    fillColor: const Color(0xFFF3F5FF),
+                    fillColor: AppColors.tint,
                     hint: 'Select caregiver',
                     value: _caregiver,
                     items: const ['Caregiver 1', 'Caregiver 2'],
                     onChanged: (v) => setState(() => _caregiver = v),
                   ),
                   TextButton(
-                    onPressed: () => showMsg(context, 'Add new caregiver (demo)'),
+                    onPressed: () =>
+                        showMsg(context, 'Add new caregiver (coming soon)'),
                     child: const Text('+ Add new caregiver',
                         style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.navy,
-                            fontWeight: FontWeight.w700)),
+                            fontSize: 12, fontWeight: FontWeight.w700)),
                   ),
                   _heading('Preferred Language'),
                   AppDropdown(
-                    fillColor: const Color(0xFFF3F5FF),
+                    fillColor: AppColors.tint,
                     hint: 'Choose language',
                     value: _language,
                     items: const ['English', 'Urdu', 'Hindi'],
@@ -103,9 +143,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             ),
             const SizedBox(height: 18),
             PrimaryButton(
-              label: 'Save & Continue',
-              onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                  context, Routes.home, (r) => false),
+              label: _loading ? 'Saving...' : 'Save & Continue',
+              onPressed: _loading ? null : _save,
             ),
             const SizedBox(height: 16),
           ],
@@ -116,19 +155,21 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 }
 
 class _SoftField extends StatelessWidget {
-  const _SoftField({required this.hint, this.type});
+  const _SoftField({required this.hint, required this.controller, this.type});
   final String hint;
+  final TextEditingController controller;
   final TextInputType? type;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
+      controller: controller,
       keyboardType: type,
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(fontSize: 14, color: AppColors.muted),
         filled: true,
-        fillColor: const Color(0xFFF3F5FF),
+        fillColor: AppColors.tint,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: OutlineInputBorder(

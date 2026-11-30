@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../routes.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -17,6 +18,7 @@ class _CaregiverSignupScreenState extends State<CaregiverSignupScreen> {
   final _code = TextEditingController();
   bool _showPassword = false;
   bool _agree = false;
+  bool _loading = false;
   final Set<String> _slots = {'Morning'};
 
   @override
@@ -28,18 +30,36 @@ class _CaregiverSignupScreenState extends State<CaregiverSignupScreen> {
     super.dispose();
   }
 
-  void _create() {
+  Future<void> _create() async {
     if (_name.text.trim().isEmpty ||
         _contact.text.trim().isEmpty ||
         _password.text.isEmpty) {
       showMsg(context, 'Please fill all the fields');
       return;
     }
+    if (_password.text.length < 6) {
+      showMsg(context, 'Password must be at least 6 characters');
+      return;
+    }
     if (!_agree) {
       showMsg(context, 'Please accept the Terms & Privacy');
       return;
     }
-    Navigator.pushNamed(context, Routes.otp);
+    setState(() => _loading = true);
+    try {
+      await ApiService.instance.register(
+        fullName: _name.text.trim(),
+        contact: _contact.text.trim(),
+        password: _password.text,
+        role: 'caregiver',
+      );
+      if (!mounted) return;
+      Navigator.pushNamed(context, Routes.otp);
+    } on ApiException catch (e) {
+      if (mounted) showMsg(context, e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Widget _label(String t) => Padding(
@@ -80,7 +100,7 @@ class _CaregiverSignupScreenState extends State<CaregiverSignupScreen> {
                     width: 56,
                     height: 56,
                     decoration: const BoxDecoration(
-                        color: Color(0xFFEDF0FF), shape: BoxShape.circle),
+                        color: AppColors.tint, shape: BoxShape.circle),
                     child: const Icon(Icons.add, color: AppColors.navy),
                   ),
                   const SizedBox(width: 14),
@@ -98,7 +118,8 @@ class _CaregiverSignupScreenState extends State<CaregiverSignupScreen> {
                   ),
                   SmallButton(
                       label: 'Upload',
-                      onPressed: () => showMsg(context, 'Upload photo (demo)')),
+                      onPressed: () =>
+                          showMsg(context, 'Upload photo (coming soon)')),
                 ],
               ),
             ),
@@ -157,7 +178,7 @@ class _CaregiverSignupScreenState extends State<CaregiverSignupScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F3FF),
+                color: AppColors.tint,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
@@ -178,8 +199,11 @@ class _CaregiverSignupScreenState extends State<CaregiverSignupScreen> {
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
                           ),
-                          onPressed: () => showMsg(context,
-                              _code.text.isEmpty ? 'Enter a code first' : 'Code submitted (demo)'),
+                          onPressed: () => showMsg(
+                              context,
+                              _code.text.isEmpty
+                                  ? 'Enter a code first'
+                                  : 'Linking will work after sign up (coming soon)'),
                           child: const Text('Enter Code',
                               style: TextStyle(fontWeight: FontWeight.w700)),
                         ),
@@ -190,7 +214,7 @@ class _CaregiverSignupScreenState extends State<CaregiverSignupScreen> {
                   const Text('or', style: TextStyle(fontSize: 12)),
                   TextButton(
                     onPressed: () =>
-                        showMsg(context, 'Request sent to family (demo)'),
+                        showMsg(context, 'Request to family (coming soon)'),
                     child: const Text('Send request to family'),
                   ),
                 ],
@@ -207,7 +231,10 @@ class _CaregiverSignupScreenState extends State<CaregiverSignupScreen> {
                     style: TextStyle(fontSize: 13)),
               ],
             ),
-            PrimaryButton(label: 'Create Account', onPressed: _create),
+            PrimaryButton(
+              label: _loading ? 'Please wait...' : 'Create Account',
+              onPressed: _loading ? null : _create,
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

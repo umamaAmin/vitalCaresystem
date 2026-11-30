@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../routes.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -13,6 +14,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _contact = TextEditingController();
   final _password = TextEditingController();
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -21,6 +23,37 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  Future<void> _login() async {
+    if (_contact.text.trim().isEmpty || _password.text.isEmpty) {
+      showMsg(context, 'Enter your email/phone and password');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await ApiService.instance.login(_contact.text, _password.text);
+      if (!mounted) return;
+      // TODO: caregiver ke liye alag dashboard bante hi role ke hisaab se route karo.
+      Navigator.pushNamedAndRemoveUntil(context, Routes.home, (r) => false);
+    } on ApiException catch (e) {
+      if (e.statusCode == 403) {
+        // Account verified nahi: OTP dobara bhejo aur OTP screen kholo.
+        try {
+          await ApiService.instance.startVerification(_contact.text);
+          if (!mounted) return;
+          showMsg(context, 'Please verify your account first');
+          Navigator.pushNamed(context, Routes.otp);
+        } on ApiException catch (e2) {
+          if (mounted) showMsg(context, e2.message);
+        }
+      } else if (mounted) {
+        showMsg(context, e.message);
+      }
+    } catch (e) {
+      if (mounted) showMsg(context, 'Login failed: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
   @override
   Widget build(BuildContext context) {
     return GradientScaffold(
@@ -42,17 +75,17 @@ class _LoginScreenState extends State<LoginScreen> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () => showMsg(context, 'Forgot password (demo)'),
+                onPressed: () =>
+                    showMsg(context, 'Forgot password (coming soon)'),
                 child: const Text('Forgot Password?',
-                    style: TextStyle(fontSize: 13, color: AppColors.navy)),
+                    style: TextStyle(fontSize: 13)),
               ),
             ),
             const SizedBox(height: 8),
             PrimaryButton(
-              label: 'Login',
+              label: _loading ? 'Please wait...' : 'Login',
               height: 58,
-              onPressed: () =>
-                  Navigator.pushNamedAndRemoveUntil(context, Routes.home, (r) => false),
+              onPressed: _loading ? null : _login,
             ),
             const SizedBox(height: 28),
             Row(

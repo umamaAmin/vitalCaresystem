@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../routes.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -14,6 +15,7 @@ class OtpScreen extends StatefulWidget {
 class _OtpScreenState extends State<OtpScreen> {
   final _controllers = List.generate(4, (_) => TextEditingController());
   final _nodes = List.generate(4, (_) => FocusNode());
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -26,18 +28,43 @@ class _OtpScreenState extends State<OtpScreen> {
     super.dispose();
   }
 
-  void _next() {
+  Future<void> _next() async {
     final code = _controllers.map((c) => c.text).join();
     if (code.length < 4) {
       showMsg(context, 'Enter the 4 digit code');
       return;
     }
-    // Demo: any 4 digits are accepted.
-    Navigator.pushNamed(context, Routes.profile);
+    setState(() => _loading = true);
+    try {
+      final role = await ApiService.instance.verifyOtp(code);
+      if (!mounted) return;
+      // TODO: caregiver ke liye alag dashboard bante hi yahan route badlo.
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        role == 'elderly' ? Routes.profile : Routes.home,
+        (r) => false,
+      );
+    } on ApiException catch (e) {
+      if (mounted) showMsg(context, e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    try {
+      await ApiService.instance.resendOtp();
+      if (!mounted) return;
+      setState(() {});
+      showMsg(context, 'OTP sent again');
+    } on ApiException catch (e) {
+      if (mounted) showMsg(context, e.message);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final devOtp = ApiService.instance.pendingDevOtp;
     return GradientScaffold(
       child: SingleChildScrollView(
         child: Column(
@@ -60,6 +87,7 @@ class _OtpScreenState extends State<OtpScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.fieldBorder),
                   ),
                   child: TextField(
                     controller: _controllers[i],
@@ -80,14 +108,28 @@ class _OtpScreenState extends State<OtpScreen> {
                 );
               }),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 18),
+            if (devOtp != null)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF4D6),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text('Dev OTP: $devOtp  (SMS abhi nahi jata)',
+                    style: const TextStyle(fontSize: 13)),
+              ),
+            const SizedBox(height: 10),
             TextButton(
-              onPressed: () => showMsg(context, 'OTP sent again (demo)'),
-              child: const Text('Resend OTP',
-                  style: TextStyle(color: AppColors.navy)),
+              onPressed: _resend,
+              child: const Text('Resend OTP'),
             ),
-            const SizedBox(height: 80),
-            PrimaryButton(label: 'Next', onPressed: _next),
+            const SizedBox(height: 70),
+            PrimaryButton(
+              label: _loading ? 'Please wait...' : 'Next',
+              onPressed: _loading ? null : _next,
+            ),
           ],
         ),
       ),
