@@ -31,6 +31,7 @@ class ApiService {
 
   String? _token;
   String? role;
+  String? fullName;
 
   // OTP screen ke liye (register ke baad)
   String? pendingContact;
@@ -55,6 +56,11 @@ class ApiService {
     } catch (_) {
       // Storage na chale to bhi is session mein login chalta rahe.
     }
+  }
+  
+  Future<void> loadMe() async {
+    final data = await _send('GET', '/auth/me', auth: true);
+    fullName = data['full_name'] as String?;
   }
 
   Future<void> logout() async {

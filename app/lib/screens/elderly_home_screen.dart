@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../services/api_service.dart';
 
 class ElderlyHomeScreen extends StatefulWidget {
   const ElderlyHomeScreen({super.key});
@@ -12,9 +13,42 @@ class ElderlyHomeScreen extends StatefulWidget {
 
 class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
   int? _mood;
+  String _name = '';
 
   static const _moods = ['😃', '🙂', '😐', '😔'];
   static const _moodNames = ['Great', 'Good', 'Okay', 'Not well'];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadName();
+  }
+
+  Future<void> _loadName() async {
+    try {
+      await ApiService.instance.loadMe();
+      if (mounted) setState(() => _name = ApiService.instance.fullName ?? '');
+    } on ApiException catch (e) {
+      // Token expire ya galat ho to dobara login karwao.
+      if (e.statusCode == 401) await _logout();
+    } catch (_) {
+      // Naam na aaye to header "..." dikhata rahega.
+    }
+  }
+
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h >= 5 && h < 12) return 'Good morning,';
+    if (h >= 12 && h < 17) return 'Good afternoon,';
+    if (h >= 17 && h < 21) return 'Good evening,';
+    return 'Welcome Back, Up late!';
+  }
+
+  Future<void> _logout() async {
+    await ApiService.instance.logout();
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil(context, Routes.login, (r) => false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,22 +60,31 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
             // Header
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Good morning,',
-                          style: TextStyle(
-                              fontSize: 26, fontWeight: FontWeight.w600)),
-                      Text('Keerthi',
-                          style: TextStyle(
-                              fontSize: 14, color: AppColors.muted)),
+                      Text(_greeting(),
+                          style: const TextStyle(
+                              fontSize: 22, fontWeight: FontWeight.w500)),
+                      Text(_name.isEmpty ? '...' : _name,
+                          style: const TextStyle(
+                              fontSize: 28, fontWeight: FontWeight.w800)),
                     ],
                   ),
                 ),
-                const AvatarCircle(size: 54),
+                PopupMenuButton<String>(
+                  onSelected: (v) {
+                    if (v == 'logout') _logout();
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'logout', child: Text('Logout')),
+                  ],
+                  child: const AvatarCircle(size: 54),
+                ),
               ],
             ),
+            const SizedBox(height: 2),
             const Text('Welcome back — here’s your day at a glance',
                 style: TextStyle(fontSize: 13, color: AppColors.muted)),
             const SizedBox(height: 14),
@@ -177,7 +220,8 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(30)),
                     ),
-                    onPressed: () => showMsg(context, 'Emergency alert sent (demo)'),
+                    onPressed: () =>
+                        showMsg(context, 'Emergency alert sent (demo)'),
                     child: const Text('Emergency',
                         style: TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w700)),
@@ -219,9 +263,8 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
                             : const Color(0xFFFFF3D6),
                         shape: BoxShape.circle,
                         border: Border.all(
-                            color: selected
-                                ? AppColors.navy
-                                : Colors.transparent,
+                            color:
+                                selected ? AppColors.navy : Colors.transparent,
                             width: 2),
                       ),
                       child:
@@ -253,7 +296,7 @@ class _Pill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F3FF),
+        color: AppColors.tint,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Text(text, style: const TextStyle(fontSize: 11)),
