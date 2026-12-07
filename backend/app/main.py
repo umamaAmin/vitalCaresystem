@@ -1,14 +1,14 @@
 from fastapi import FastAPI
-from starlette.middleware.cors import CORSMiddleware
+from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, engine
-from .routers import auth, profile
+from . import models  # noqa: F401  (makes sure all tables are registered)
+from .routers import auth, profile, vitals
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Health Mate API")
 
-# Open CORS is fine for development (Flutter web in Chrome). Restrict later.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -18,6 +18,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(profile.router)
+app.include_router(vitals.router)
 
 
 @app.get("/")

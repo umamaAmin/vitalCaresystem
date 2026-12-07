@@ -8,6 +8,7 @@ class ApiException implements Exception {
   final String message;
   final int? statusCode;
 
+
   @override
   String toString() => message;
 }
@@ -32,6 +33,7 @@ class ApiService {
   String? _token;
   String? role;
   String? fullName;
+  bool get isLoggedIn => _token != null;
 
   // OTP screen ke liye (register ke baad)
   String? pendingContact;
@@ -57,7 +59,7 @@ class ApiService {
       // Storage na chale to bhi is session mein login chalta rahe.
     }
   }
-  
+
   Future<void> loadMe() async {
     final data = await _send('GET', '/auth/me', auth: true);
     fullName = data['full_name'] as String?;

@@ -1,9 +1,14 @@
+import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
-engine = create_engine(
-    "sqlite:///./healthmate.db", connect_args={"check_same_thread": False}
+# Password repo mein mat likho. Environment variable se aayega.
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql+psycopg2://postgres:YOUR_PASSWORD@localhost:5432/Healthmate",
 )
+
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False)
 
 

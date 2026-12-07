@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_palette.dart';
 import 'onboarding_screen.dart';
+import '../routes.dart';
+import '../services/api_service.dart';
 
 const String _brand = 'EASY CARE';
 const String _tagline = 'Caring for your golden years,\nlike a family';
@@ -35,13 +37,17 @@ class _SplashScreenState extends State<SplashScreen>
     _timer = Timer(const Duration(milliseconds: 3000), _goNext);
   }
 
-  void _goNext() {
+  Future<void> _goNext() async {
     if (!mounted) return;
+    if (ApiService.instance.isLoggedIn) {
+      Navigator.of(context).pushReplacementNamed(Routes.home);
+      return;
+    }
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 600),
-        pageBuilder: (_, _, _) => const OnboardingScreen(),
-        transitionsBuilder: (_, animation, _, child) =>
+        pageBuilder: (_, __, ___) => const OnboardingScreen(),
+        transitionsBuilder: (_, animation, __, child) =>
             FadeTransition(opacity: animation, child: child),
       ),
     );

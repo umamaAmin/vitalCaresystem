@@ -13,8 +13,11 @@ import 'screens/elderly_home_screen.dart';
 import 'screens/medication_screen.dart';
 import 'screens/communication_screen.dart';
 import 'screens/caregiver_signup_screen.dart';
+import 'services/api_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ApiService.instance.loadToken();
   runApp(const HealthMateApp());
 }
 

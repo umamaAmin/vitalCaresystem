@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 from pydantic import BaseModel, Field
 
@@ -6,8 +7,7 @@ class RegisterIn(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     contact: str = Field(min_length=5, max_length=120)
     password: str = Field(min_length=6, max_length=72)
-    # Admin accounts are NOT self-registered; create them manually.
-    role: Literal["elderly", "caregiver"]
+    role: Literal["elderly", "caregiver", "doctor"]
 
 
 class LoginIn(BaseModel):
@@ -26,7 +26,7 @@ class ContactIn(BaseModel):
 
 class MessageOut(BaseModel):
     message: str
-    dev_otp: str | None = None  # only in DEV_MODE
+    dev_otp: str | None = None
 
 
 class TokenOut(BaseModel):
@@ -56,3 +56,18 @@ class ElderProfileIn(BaseModel):
 
 class ElderProfileOut(ElderProfileIn):
     model_config = {"from_attributes": True}
+
+
+class VitalIn(BaseModel):
+    heart_rate: int = Field(ge=20, le=250)
+    spo2: int = Field(ge=50, le=100)
+    temperature: float = Field(ge=30, le=45)
+
+
+class VitalOut(BaseModel):
+    id: int
+    heart_rate: int
+    spo2: int
+    temperature: float
+    created_at: datetime
+    status: str  # normal | warning | critical
