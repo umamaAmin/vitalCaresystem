@@ -38,7 +38,7 @@ class ApiService {
   // OTP screen ke liye (register ke baad)
   String? pendingContact;
   String? pendingDevOtp; // sirf development mein, asli SMS nahi hai
-
+  String? pendingLinkCode; // caregiver signup par daala hua elder code
   static String roleKey(String uiRole) =>
       uiRole == 'Caregiver' ? 'caregiver' : 'elderly';
 
@@ -181,5 +181,41 @@ class ApiService {
       'large_font': largeFont,
       'high_contrast': highContrast,
     });
+  }
+
+  // ---------- Vitals ----------
+
+  Future<Map<String, dynamic>?> getLatestVitals() async {
+    try {
+      final data = await _send('GET', '/vitals/latest', auth: true);
+      return Map<String, dynamic>.from(data as Map);
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  // ---------- Alerts ----------
+
+  Future<void> sendSos() async {
+    await _send('POST', '/alerts/sos', auth: true);
+  }
+
+    // ---------- Caregiver linking ----------
+
+  Future<String> getLinkCode() async {
+    final d = await _send('GET', '/link/code', auth: true);
+    return d['code'] as String;
+  }
+
+  Future<String> joinElder(String code) async {
+    final d = await _send('POST', '/link/join',
+        auth: true, body: {'code': code.trim().toUpperCase()});
+    return d['message'] as String;
+  }
+
+  Future<List<Map<String, dynamic>>> getLinkedElders() async {
+    final d = await _send('GET', '/link/elders', auth: true);
+    return (d as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 }

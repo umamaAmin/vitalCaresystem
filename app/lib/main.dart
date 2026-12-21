@@ -14,6 +14,7 @@ import 'screens/medication_screen.dart';
 import 'screens/communication_screen.dart';
 import 'screens/caregiver_signup_screen.dart';
 import 'services/api_service.dart';
+import 'screens/caregiver_dashboard_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +44,7 @@ class HealthMateApp extends StatelessWidget {
         Routes.medication: (_) => const MedicationScreen(),
         Routes.communication: (_) => const CommunicationScreen(),
         Routes.caregiverSignup: (_) => const CaregiverSignupScreen(),
+        Routes.caregiverHome: (_) => const CaregiverDashboardScreen(),
       },
     );
   }

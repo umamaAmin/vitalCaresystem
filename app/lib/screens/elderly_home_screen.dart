@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
@@ -15,13 +16,33 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
   int? _mood;
   String _name = '';
 
+  Map<String, dynamic>? _vitals;
+  bool _vitalsLoaded = false;
+  Timer? _timer;
+  String? _linkCode;
+
   static const _moods = ['😃', '🙂', '😐', '😔'];
   static const _moodNames = ['Great', 'Good', 'Okay', 'Not well'];
 
   @override
   void initState() {
     super.initState();
+      Future<void> _loadCode() async {
+    try {
+      final c = await ApiService.instance.getLinkCode();
+      if (mounted) setState(() => _linkCode = c);
+    } catch (_) {}
+  }
     _loadName();
+    _loadCode();
+    _loadVitals();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _loadVitals());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadName() async {
@@ -29,10 +50,25 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
       await ApiService.instance.loadMe();
       if (mounted) setState(() => _name = ApiService.instance.fullName ?? '');
     } on ApiException catch (e) {
-      // Token expire ya galat ho to dobara login karwao.
       if (e.statusCode == 401) await _logout();
+    } catch (_) {}
+  }
+
+  Future<void> _loadVitals() async {
+    try {
+      final v = await ApiService.instance.getLatestVitals();
+      if (!mounted) return;
+      setState(() {
+        _vitals = v;
+        _vitalsLoaded = true;
+      });
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        _timer?.cancel();
+        await _logout();
+      }
     } catch (_) {
-      // Naam na aaye to header "..." dikhata rahega.
+      // Network error: purani value dikhti rahe.
     }
   }
 
@@ -43,11 +79,67 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
     if (h >= 17 && h < 21) return 'Good evening,';
     return 'Welcome Back, Up late!';
   }
+    Future<void> _sendSos() async {
+    try {
+      await ApiService.instance.sendSos();
+      if (mounted) showMsg(context, 'Emergency alert sent to your caregiver');
+    } on ApiException catch (e) {
+      if (mounted) showMsg(context, e.message);
+    } catch (_) {
+      if (mounted) showMsg(context, 'Could not send alert. Try again.');
+    }
+  }
 
   Future<void> _logout() async {
+    _timer?.cancel();
     await ApiService.instance.logout();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, Routes.login, (r) => false);
+  }
+
+  Color _statusColor(String? s) {
+    switch (s) {
+      case 'critical':
+        return AppColors.red;
+      case 'warning':
+        return AppColors.amber;
+      default:
+        return AppColors.green;
+    }
+  }
+
+  String _statusText(String? s) {
+    switch (s) {
+      case 'critical':
+        return 'Critical';
+      case 'warning':
+        return 'Warning';
+      default:
+        return 'Normal';
+    }
+  }
+
+  Widget _vitalsContent() {
+    if (!_vitalsLoaded) {
+      return const Text('Loading...',
+          style: TextStyle(fontSize: 12, color: AppColors.muted));
+    }
+    final v = _vitals;
+    if (v == null) {
+      return const Text('No readings yet. Connect your watch.',
+          style: TextStyle(fontSize: 12, color: AppColors.muted));
+    }
+    final status = v['status'] as String?;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        _Pill('${v['heart_rate']} bpm'),
+        _Pill('SpO2 ${v['spo2']}%'),
+        _Pill('${v['temperature']} °C'),
+        _Pill(_statusText(status), color: _statusColor(status)),
+      ],
+    );
   }
 
   @override
@@ -89,7 +181,7 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
                 style: TextStyle(fontSize: 13, color: AppColors.muted)),
             const SizedBox(height: 14),
 
-            // Health summary
+            // Health summary (live from backend)
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -108,26 +200,53 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
                             style: TextStyle(
                                 fontSize: 18, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 4),
-                        const Text('Heart Rate • Blood Pressure • Steps',
+                        const Text('Heart Rate • SpO2 • Temperature',
                             style: TextStyle(
                                 fontSize: 12, color: AppColors.muted)),
                         const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: const [
-                            _Pill('72 bpm'),
-                            _Pill('120/80'),
-                            _Pill('3,240 steps'),
-                          ],
-                        ),
+                        _vitalsContent(),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
+            
             const SizedBox(height: 14),
+                        if (_linkCode != null) ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  children: [
+                    const AvatarCircle(size: 44, icon: Icons.link),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Family link code',
+                              style: TextStyle(
+                                  fontSize: 12, color: AppColors.muted)),
+                          Text(_linkCode!,
+                              style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 4)),
+                          const Text('Share this with your caregiver',
+                              style: TextStyle(
+                                  fontSize: 12, color: AppColors.muted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
 
             // Feature cards
             Row(
@@ -220,8 +339,7 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(30)),
                     ),
-                    onPressed: () =>
-                        showMsg(context, 'Emergency alert sent (demo)'),
+                    onPressed: _sendSos,
                     child: const Text('Emergency',
                         style: TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w700)),
@@ -288,18 +406,24 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill(this.text);
+  const _Pill(this.text, {this.color});
   final String text;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final c = color;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.tint,
+        color: c == null ? AppColors.tint : c.withOpacity(0.15),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Text(text, style: const TextStyle(fontSize: 11)),
+      child: Text(text,
+          style: TextStyle(
+              fontSize: 12,
+              fontWeight: c == null ? FontWeight.w400 : FontWeight.w700,
+              color: c ?? AppColors.ink)),
     );
   }
 }

@@ -46,6 +46,9 @@ class _CaregiverSignupScreenState extends State<CaregiverSignupScreen> {
       return;
     }
     setState(() => _loading = true);
+    if (_code.text.trim().isNotEmpty) {
+      ApiService.instance.pendingLinkCode = _code.text.trim();
+    }
     try {
       await ApiService.instance.register(
         fullName: _name.text.trim(),
@@ -199,11 +202,16 @@ class _CaregiverSignupScreenState extends State<CaregiverSignupScreen> {
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
                           ),
-                          onPressed: () => showMsg(
-                              context,
-                              _code.text.isEmpty
-                                  ? 'Enter a code first'
-                                  : 'Linking will work after sign up (coming soon)'),
+                          onPressed: () {
+                            final c = _code.text.trim();
+                            if (c.isEmpty) {
+                              showMsg(context, 'Enter a code first');
+                              return;
+                            }
+                            ApiService.instance.pendingLinkCode = c;
+                            showMsg(context,
+                                'Code saved. It will link after you sign up.');
+                          },
                           child: const Text('Enter Code',
                               style: TextStyle(fontWeight: FontWeight.w700)),
                         ),

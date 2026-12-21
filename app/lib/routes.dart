@@ -10,4 +10,6 @@ class Routes {
   static const medication = '/medication';
   static const communication = '/communication';
   static const caregiverSignup = '/caregiver-signup';
+  static const caregiverHome = '/caregiver-home';
+  
 }

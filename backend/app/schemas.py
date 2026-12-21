@@ -71,3 +71,23 @@ class VitalOut(BaseModel):
     temperature: float
     created_at: datetime
     status: str  # normal | warning | critical
+
+class AlertOut(BaseModel):
+    id: int
+    type: str
+    severity: str
+    message: str
+    status: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+class LinkJoinIn(BaseModel):
+    code: str = Field(min_length=4, max_length=10)
+
+
+class LinkedElderOut(BaseModel):
+    id: int
+    full_name: str
+    latest: VitalOut | None = None
+    recent_alerts: list[AlertOut] = []
