@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
@@ -27,12 +28,6 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
   @override
   void initState() {
     super.initState();
-      Future<void> _loadCode() async {
-    try {
-      final c = await ApiService.instance.getLinkCode();
-      if (mounted) setState(() => _linkCode = c);
-    } catch (_) {}
-  }
     _loadName();
     _loadCode();
     _loadVitals();
@@ -43,6 +38,13 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadCode() async {
+    try {
+      final c = await ApiService.instance.getLinkCode();
+      if (mounted) setState(() => _linkCode = c);
+    } catch (_) {}
   }
 
   Future<void> _loadName() async {
@@ -79,7 +81,33 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
     if (h >= 17 && h < 21) return 'Good evening,';
     return 'Welcome Back, Up late!';
   }
-    Future<void> _sendSos() async {
+
+    Future<void> _confirmSos() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Send emergency alert?'),
+        content: const Text('Your caregiver will be notified right away.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Send SOS'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await _sendSos();
+  }
+
+  Future<void> _sendSos() async {
     try {
       await ApiService.instance.sendSos();
       if (mounted) showMsg(context, 'Emergency alert sent to your caregiver');
@@ -211,9 +239,10 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
                 ],
               ),
             ),
-            
             const SizedBox(height: 14),
-                        if (_linkCode != null) ...[
+
+            // Family link code (with copy button)
+            if (_linkCode != null) ...[
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -241,6 +270,16 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
                                   fontSize: 12, color: AppColors.muted)),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Copy code',
+                      icon: const Icon(Icons.copy_rounded,
+                          color: AppColors.navy),
+                      onPressed: () async {
+                        await Clipboard.setData(
+                            ClipboardData(text: _linkCode!));
+                        if (mounted) showMsg(context, 'Code copied');
+                      },
                     ),
                   ],
                 ),
@@ -339,7 +378,7 @@ class _ElderlyHomeScreenState extends State<ElderlyHomeScreen> {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(30)),
                     ),
-                    onPressed: _sendSos,
+                    onPressed: _confirmSos,
                     child: const Text('Emergency',
                         style: TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w700)),

@@ -40,7 +40,10 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _goNext() async {
     if (!mounted) return;
     if (ApiService.instance.isLoggedIn) {
-      Navigator.of(context).pushReplacementNamed(Routes.home);
+Navigator.of(context).pushReplacementNamed(          
+        ApiService.instance.role == 'caregiver'
+              ? Routes.caregiverHome
+              : Routes.home);
       return;
     }
     Navigator.of(context).pushReplacement(

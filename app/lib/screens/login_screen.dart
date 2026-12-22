@@ -30,10 +30,11 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() => _loading = true);
     try {
-      await ApiService.instance.login(_contact.text, _password.text);
+      final role = await ApiService.instance.login(_contact.text, _password.text);
       if (!mounted) return;
-      // TODO: caregiver ke liye alag dashboard bante hi role ke hisaab se route karo.
-      Navigator.pushNamedAndRemoveUntil(context, Routes.home, (r) => false);
+      final next =
+          role == 'caregiver' ? Routes.caregiverHome : Routes.home;
+      Navigator.pushNamedAndRemoveUntil(context, next, (r) => false);
     } on ApiException catch (e) {
       if (e.statusCode == 403) {
         // Account verified nahi: OTP dobara bhejo aur OTP screen kholo.
@@ -54,6 +55,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) setState(() => _loading = false);
     }
   }
+
   @override
   Widget build(BuildContext context) {
     return GradientScaffold(

@@ -38,12 +38,15 @@ class _OtpScreenState extends State<OtpScreen> {
     try {
       final role = await ApiService.instance.verifyOtp(code);
       if (!mounted) return;
-      // TODO: caregiver ke liye alag dashboard bante hi yahan route badlo.
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        role == 'elderly' ? Routes.profile : Routes.home,
-        (r) => false,
-      );
+      final String next;
+      if (role == 'elderly') {
+        next = Routes.profile;
+      } else if (role == 'caregiver') {
+        next = Routes.caregiverHome;
+      } else {
+        next = Routes.home;
+      }
+      Navigator.pushNamedAndRemoveUntil(context, next, (r) => false);
     } on ApiException catch (e) {
       if (mounted) showMsg(context, e.message);
     } finally {

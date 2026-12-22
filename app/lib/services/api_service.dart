@@ -68,6 +68,7 @@ class ApiService {
   Future<void> logout() async {
     _token = null;
     role = null;
+    pendingLinkCode = null;
     final p = await SharedPreferences.getInstance();
     await p.remove('token');
     await p.remove('role');
